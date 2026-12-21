@@ -249,7 +249,6 @@
     z-index: 15; box-shadow: 0 4px 12px rgba(0,0,0,0.15);
   }
   
-  /* Всё в самом верху — выше третьей полосы */
   #score-display {
     position: absolute; top: 15px; right: 15px;
     padding: 10px 24px; background: rgba(255, 255, 255, 0.95);
@@ -580,12 +579,13 @@
   const MOUTH_RADIUS_X = 17;
   const MOUTH_OFFSET_Y = 20;
   
+  // ===== ЦВЕТА КРУЖЕК: 0 — СЕРАЯ, 1 — КРЕМ, 2 — КОРИЧНЕВАЯ, 3 — ЧЁРНАЯ =====
   const CUP_COLORS = {
-    empty:   { body: '#ffffff', border: '#a07c54', inner: '#e8d4a8', top: '#f5e6c8' },
-    one:     { body: '#f5e6c8', border: '#a07c54', inner: '#e8d4a8', top: '#f5e6c8' },
-    two:     { body: '#8a5a2a', border: '#5a3a22', inner: '#6a4020', top: '#7a4a20' },
-    three:   { body: '#1a1a1a', border: '#000000', inner: '#2a2a2a', top: '#2a2a2a' },
-    broken:  { body: '#ffffff', border: '#a07c54', inner: '#e8d4a8', top: '#f5e6c8' },
+    empty:   { body: '#e8e8e8', border: '#9a9a9a', inner: '#d4d4d4', top: '#f0f0f0' }, // серая (изначально)
+    one:     { body: '#f5e6c8', border: '#a07c54', inner: '#e8d4a8', top: '#f5e6c8' }, // кремовая (1 пакетик)
+    two:     { body: '#8a5a2a', border: '#5a3a22', inner: '#6a4020', top: '#7a4a20' }, // коричневая (2)
+    three:   { body: '#1a1a1a', border: '#000000', inner: '#2a2a2a', top: '#2a2a2a' }, // чёрная (3)
+    broken:  { body: '#e8e8e8', border: '#9a9a9a', inner: '#d4d4d4', top: '#f0f0f0' },
   };
   
   function cupSvg(colorSet) {
@@ -603,7 +603,7 @@
     `;
   }
   
-  // ===== СОХРАНЕНИЕ СОСТОЯНИЯ (в т.ч. в hash для WebView) =====
+  // ===== СОХРАНЕНИЕ =====
   function parseHashState() {
     try {
       const h = location.hash.replace(/^#/, '');
@@ -615,9 +615,7 @@
         if (kv.length === 2) res[kv[0]] = decodeURIComponent(kv[1]);
       });
       return res;
-    } catch (e) {
-      return {};
-    }
+    } catch (e) { return {}; }
   }
   
   function updateHashState() {
@@ -626,10 +624,7 @@
       if (record > 0) parts.push('record=' + record);
       if (isTutorialDone()) parts.push('tutorial=1');
       const newHash = parts.length ? '#' + parts.join('&') : '';
-      // Не дёргаем историю постоянно, только если отличается
-      if (location.hash !== newHash) {
-        location.hash = newHash;
-      }
+      if (location.hash !== newHash) location.hash = newHash;
     } catch (e) {}
   }
   
@@ -1134,6 +1129,7 @@
     drawAim(shot);
   }
   
+  // ===== БЕЛАЯ ЛИНИЯ С СЕРОЙ ОБВОДКОЙ =====
   function drawAim(shot) {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     
@@ -1171,18 +1167,26 @@
     
     if (points.length < 2) return;
     
-    ctx.save();
-    ctx.strokeStyle = 'rgba(160, 124, 84, 0.95)';
-    ctx.lineWidth = 2.5;
-    ctx.lineJoin = 'round';
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(points[0].x, points[0].y);
-    for (let i = 1; i < points.length; i++) {
-      ctx.lineTo(points[i].x, points[i].y);
+    // Прорисовка: сначала серая обводка, потом белая линия поверх
+    function strokePath(color, width) {
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(points[0].x, points[0].y);
+      for (let i = 1; i < points.length; i++) {
+        ctx.lineTo(points[i].x, points[i].y);
+      }
+      ctx.stroke();
+      ctx.restore();
     }
-    ctx.stroke();
-    ctx.restore();
+    
+    // Серая обводка (чуть толще)
+    strokePath('rgba(130, 130, 130, 0.95)', 5.5);
+    // Белая линия
+    strokePath('rgba(255, 255, 255, 0.98)', 2.8);
     
     const total = points.length;
     function getPointAt(t) {
@@ -1206,33 +1210,49 @@
       points[peakIdx] || getPointAt(0.75),
     ];
     
-    ctx.save();
-    ctx.fillStyle = '#a07c54';
+    // Кружочки: серый внешний, белый внутренний
     dotPositions.forEach(function(p) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(130, 130, 130, 0.95)';
       ctx.beginPath();
-      ctx.arc(p.x, p.y, 5, 0, Math.PI * 2);
+      ctx.arc(p.x, p.y, 5.5, 0, Math.PI * 2);
       ctx.fill();
-    });
-    ctx.restore();
-    
-    ctx.save();
-    ctx.fillStyle = 'rgba(255,255,255,0.6)';
-    dotPositions.forEach(function(p) {
+      ctx.restore();
+      
+      ctx.save();
+      ctx.fillStyle = '#ffffff';
       ctx.beginPath();
-      ctx.arc(p.x, p.y, 2, 0, Math.PI * 2);
+      ctx.arc(p.x, p.y, 3.5, 0, Math.PI * 2);
       ctx.fill();
+      ctx.restore();
     });
-    ctx.restore();
     
+    // Крестик-прицел: белые штрихи с серой обводкой
     const last = points[total - 1];
     const size = 10;
     const gap = 3;
-    
-    ctx.save();
-    ctx.strokeStyle = '#a07c54';
-    ctx.lineWidth = 2.5;
-    ctx.lineCap = 'round';
     const dirs = [[1, 1], [-1, 1], [1, -1], [-1, -1]];
+    
+    // Серый слой (чуть толще)
+    ctx.save();
+    ctx.strokeStyle = 'rgba(130, 130, 130, 0.95)';
+    ctx.lineWidth = 4.5;
+    ctx.lineCap = 'round';
+    dirs.forEach(function(d) {
+      const nx = d[0] / Math.sqrt(2);
+      const ny = d[1] / Math.sqrt(2);
+      ctx.beginPath();
+      ctx.moveTo(last.x + nx * gap, last.y + ny * gap);
+      ctx.lineTo(last.x + nx * size, last.y + ny * size);
+      ctx.stroke();
+    });
+    ctx.restore();
+    
+    // Белый слой (тоньше)
+    ctx.save();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2.2;
+    ctx.lineCap = 'round';
     dirs.forEach(function(d) {
       const nx = d[0] / Math.sqrt(2);
       const ny = d[1] / Math.sqrt(2);
@@ -1613,7 +1633,7 @@
       frag.style.top = y + 'px';
       frag.style.width = '12px';
       frag.style.height = '12px';
-      frag.style.background = i % 2 === 0 ? '#ffffff' : '#a07c54';
+      frag.style.background = i % 2 === 0 ? '#e8e8e8' : '#9a9a9a';
       frag.style.borderRadius = i % 2 === 0 ? '50%' : '2px';
       frag.style.zIndex = '30';
       frag.style.pointerEvents = 'none';
